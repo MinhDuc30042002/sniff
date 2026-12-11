@@ -26,6 +26,8 @@ export default function SniffLayout() {
       />
       <Stack.Screen name="token/[mint]" options={{ title: 'Report' }} />
       <Stack.Screen name="pool/[pool]" options={{ title: 'Report' }} />
+      <Stack.Screen name="bag/[owner]" options={{ title: 'Bag check' }} />
+      <Stack.Screen name="shared" options={{ title: 'Shared to Sniff' }} />
       <Stack.Screen
         name="scan"
         options={{ animation: 'slide_from_bottom', headerShown: false, presentation: 'fullScreenModal' }}

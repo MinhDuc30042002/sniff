@@ -114,7 +114,7 @@ function SniffRecent() {
             <Text className="font-semibold text-neutral-900 dark:text-white" numberOfLines={1}>
               {s.name}
             </Text>
-            <Text className="text-xs text-neutral-500">${s.symbol}</Text>
+            <Text className="text-xs text-neutral-500">{s.symbol.startsWith('$') ? s.symbol : `$${s.symbol}`}</Text>
           </View>
           <SniffUiVerdictBadge compact score={s.score} verdict={s.verdict} />
         </Pressable>

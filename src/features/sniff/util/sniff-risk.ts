@@ -228,7 +228,7 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
             title: 'Thin liquidity',
             status: 'bad',
             detail: `Only ${fmtUsd(mainReserve)} in the main pool: selling $1,000 would drop the price ~${fmtPct(impact1k)}.`,
-            weight: 0.3,
+            weight: mainReserve < 5_000 ? 0.4 : 0.3,
           }
         : mainReserve < 100_000
           ? {
@@ -311,6 +311,14 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
       detail: `Only ${holdersCount} wallets hold it.`,
       weight: 0.15,
     })
+  } else {
+    add({
+      id: 'holders',
+      title: 'Holders not indexed yet',
+      status: 'unknown',
+      detail: 'Nobody can see who owns the supply yet, including you.',
+      weight: 0.15,
+    })
   }
 
   // 7. Who is selling right now?
@@ -331,6 +339,14 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
       status: 'bad',
       detail: `Down ${fmtPct(Math.abs(change1h))} in the last hour, ${sells} sells vs ${buys} buys.`,
       weight: 0.25,
+    })
+  } else if (change1h !== undefined && change1h >= 100) {
+    add({
+      id: 'pressure',
+      title: 'Already pumped',
+      status: 'warn',
+      detail: `Up ${fmtPct(change1h)} in the last hour: buying now may be someone else’s exit.`,
+      weight: 0.2,
     })
   } else if (buys + sells >= 20 && sells > buys * 1.5) {
     add({
@@ -397,11 +413,15 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
   )
   const score = Math.max(0, Math.round(100 * (1 - Math.min(1, penalty))))
   const bad = checks.filter((c) => c.status === 'bad')
-  const verdict: Verdict = bad.length >= 2 || score < 45 ? 'danger' : bad.length === 1 || score < 75 ? 'careful' : 'ok'
+  const thinAndNew =
+    checks.some((c) => c.id === 'liquidity' && c.status === 'bad') &&
+    checks.some((c) => c.id === 'age' && c.status === 'warn')
+  const verdict: Verdict =
+    bad.length >= 2 || score < 45 || thinAndNew ? 'danger' : bad.length === 1 || score < 75 ? 'careful' : 'ok'
   const headline =
     verdict === 'danger'
       ? `Don’t ape: ${
-          bad
+          [...bad, ...(thinAndNew ? checks.filter((c) => c.id === 'age') : [])]
             .map((c) => c.title.toLowerCase())
             .slice(0, 2)
             .join(', ') || 'too many red flags'

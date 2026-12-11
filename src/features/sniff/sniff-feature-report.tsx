@@ -89,7 +89,7 @@ function SniffReport({ mint, result }: { mint: string; result: SniffResult }) {
               {result.name}
             </Text>
             <Text className="text-sm text-neutral-500">
-              ${result.symbol}
+              {ticker(result.symbol)}
               {result.priceUsd !== undefined ? `  ·  $${formatPrice(result.priceUsd)}` : ''}
               {change !== undefined ? (
                 <Text
@@ -301,7 +301,7 @@ async function shareReport(mint: string, r: SniffResult) {
   const bad = r.checks.filter((c) => c.status !== 'good').slice(0, 3)
   await Share.share({
     message: [
-      `${r.name} ($${r.symbol}): ${VERDICT_STYLE[r.verdict].label} ${r.score}/100 on Sniff`,
+      `${r.name} (${ticker(r.symbol)}): ${VERDICT_STYLE[r.verdict].label} ${r.score}/100 on Sniff`,
       r.headline,
       ...bad.map((c) => `• ${c.title}: ${c.detail}`),
       `sniff://token/${mint}`,
@@ -321,4 +321,9 @@ function formatPrice(p: number): string {
   if (p >= 1) return p.toFixed(2)
   const digits = Math.min(10, Math.max(2, -Math.floor(Math.log10(p)) + 2))
   return p.toFixed(digits)
+}
+
+/** `$BONK`, without doubling the dollar for tokens named `$up`. */
+function ticker(symbol: string): string {
+  return symbol.startsWith('$') ? symbol : `$${symbol}`
 }

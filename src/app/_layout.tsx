@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
 import { ShareIntentProvider } from 'expo-share-intent'
 import { AppProviders } from '@/features/core/data-access/app-providers'
+import { SniffShareListener } from '@/features/sniff/sniff-share-listener'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 
 export default function Layout() {
@@ -11,6 +12,7 @@ export default function Layout() {
     <ShareIntentProvider options={{ resetOnBackground: true }}>
       <AppProviders>
         <AppTabs />
+        <SniffShareListener />
       </AppProviders>
     </ShareIntentProvider>
   )

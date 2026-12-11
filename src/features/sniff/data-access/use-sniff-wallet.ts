@@ -125,6 +125,8 @@ export function useTokenDecimals(mint: string | undefined) {
   })
 }
 
+const PRICED_MAX = 90
+
 export interface Holding {
   mint: string
   raw: bigint
@@ -169,7 +171,9 @@ export function useHoldings(owner: Address | undefined) {
           })
         }
       }
-      const holdings = [...byMint.values()]
+      const all = [...byMint.values()]
+      // Airdrop-spammed wallets hold thousands of tokens: price the first 90 (3 calls), say so.
+      const holdings = all.slice(0, PRICED_MAX)
       for (let i = 0; i < holdings.length; i += 30) {
         const chunk = holdings.slice(i, i + 30)
         const prices = await sniffApi.prices(chunk.map((h) => h.mint)).catch(() => undefined)
@@ -182,7 +186,7 @@ export function useHoldings(owner: Address | undefined) {
           }
         }
       }
-      return holdings.sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1))
+      return { list: holdings.sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1)), total: all.length }
     },
     staleTime: 30_000,
   })

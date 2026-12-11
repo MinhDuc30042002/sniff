@@ -22,22 +22,24 @@ const CHECK_ICON: Record<CheckStatus, { name: keyof typeof Ionicons.glyphMap; co
 }
 
 export function SniffUiTokenAvatar({ image, symbol, size = 44 }: { image?: string; symbol: string; size?: number }) {
-  // Fresh launches often point at images that never load: fall back to the ticker.
-  const [failed, setFailed] = useState(false)
-  return image && !failed ? (
-    <Image
-      onError={() => setFailed(true)}
-      source={{ uri: image }}
-      style={{ width: size, height: size, borderRadius: size / 2 }}
-    />
-  ) : (
+  // Fresh launches often point at images that never load (or never fail): the ticker sits
+  // underneath and the image covers it only once it actually arrives.
+  const [loaded, setLoaded] = useState(false)
+  return (
     <View
-      className="items-center justify-center rounded-full bg-neutral-200 dark:bg-neutral-800"
+      className="items-center justify-center overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"
       style={{ width: size, height: size }}
     >
-      <Text className="font-bold text-neutral-700 dark:text-neutral-200">
+      <Text className="font-bold text-neutral-700 dark:text-neutral-200" style={{ fontSize: size * 0.3 }}>
         {symbol.replace(/^\$/, '').slice(0, 3).toUpperCase()}
       </Text>
+      {image ? (
+        <Image
+          onLoad={() => setLoaded(true)}
+          source={{ uri: image }}
+          style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, opacity: loaded ? 1 : 0 }}
+        />
+      ) : null}
     </View>
   )
 }

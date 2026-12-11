@@ -21,7 +21,9 @@ const CHECKED = 8
 /** Sniffs everything already in the wallet: the bag you hold matters more than the one you're eyeing. */
 export function SniffFeatureWalletCheck({ owner }: { owner: Address }) {
   const holdings = useHoldings(owner)
-  const top = (holdings.data ?? []).slice(0, CHECKED)
+  const list = holdings.data?.list ?? []
+  const total = holdings.data?.total ?? 0
+  const top = list.slice(0, CHECKED)
   const reports = useQueries({
     queries: top.map((h) => ({
       queryKey: ['sniff', 'token', h.mint],
@@ -50,7 +52,7 @@ export function SniffFeatureWalletCheck({ owner }: { owner: Address }) {
       {holdings.isError ? (
         <Text className="text-sm text-neutral-500">Couldn’t read your tokens: {holdings.error.message}</Text>
       ) : null}
-      {holdings.data && !holdings.data.length ? (
+      {holdings.data && !list.length ? (
         <Text className="text-sm text-neutral-500">
           No tokens in this wallet on mainnet. Sniff a token from the Sniff tab instead.
         </Text>
@@ -65,8 +67,11 @@ export function SniffFeatureWalletCheck({ owner }: { owner: Address }) {
       {scored.map(({ holding, result }) => (
         <HoldingRow holding={holding} key={holding.mint} owner={owner} result={result} />
       ))}
-      {(holdings.data?.length ?? 0) > CHECKED ? (
-        <Text className="text-xs text-neutral-500">Showing your {CHECKED} biggest positions.</Text>
+      {total > CHECKED ? (
+        <Text className="text-xs text-neutral-500">
+          Scored the {CHECKED} biggest of {total > list.length ? `${list.length} priced` : total} tokens
+          {total > list.length ? ` (this wallet holds ${total.toLocaleString('en-US')})` : ''}.
+        </Text>
       ) : null}
       <SniffUiAttribution />
     </Card>

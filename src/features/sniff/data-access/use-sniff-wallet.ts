@@ -21,6 +21,16 @@ const TOKEN_PROGRAMS = [
   'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
 ] as const
 
+/**
+ * Connecting and signing are two separate wallet sessions. Opening the second while the
+ * wallet is still closing the first gets "association cancelled", so the UI connects first
+ * (its own tap) and every action here expects a connected account.
+ */
+function requireAccount<T>(account: T | undefined): T {
+  if (!account) throw new Error('Connect your wallet first.')
+  return account
+}
+
 export function useIsMainnet() {
   const { cluster } = useAppCluster()
   return cluster.id === 'solana:mainnet'
@@ -42,7 +52,7 @@ export function useSwap() {
   const wallet = useMobileWallet()
   return useMutation({
     mutationFn: async (quote: JupQuote) => {
-      const account = wallet.account ?? (await wallet.connect())
+      const account = requireAccount(wallet.account)
       const tx = await jupSwapTransaction(quote, account.address)
       const { context } = await mainnetRpc.getLatestBlockhash({ commitment: 'confirmed' }).send()
       const signature = await wallet.signAndSendTransaction(tx, context.slot)
@@ -61,7 +71,7 @@ export function useRecordVerdict() {
   const { client } = useAppCluster()
   return useMutation({
     mutationFn: async ({ mint, result }: { mint: string; result: SniffResult }) => {
-      const account = wallet.account ?? (await wallet.connect())
+      const account = requireAccount(wallet.account)
       const memo = `sniff:v1 ${mint} ${result.symbol} ${result.verdict} ${result.score}/100 ${result.checks
         .filter((c) => c.status === 'bad')
         .map((c) => c.id)
@@ -98,7 +108,7 @@ export function useSignVerdict() {
   const wallet = useMobileWallet()
   return useMutation({
     mutationFn: async ({ mint, result }: { mint: string; result: SniffResult }) => {
-      const account = wallet.account ?? (await wallet.connect())
+      const account = requireAccount(wallet.account)
       const text = verdictMessage(mint, result)
       const message = new TextEncoder().encode(text)
       const signed = await wallet.signMessages(message)

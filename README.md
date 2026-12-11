@@ -67,7 +67,7 @@ Every screen that shows Coingecko data carries the "Data provided by CoinGecko" 
 
 ### Try the wallet flow as a judge
 1. Install the APK and the [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases) (or Phantom or Solflare).
-2. Sniff any token, scroll to **Sign your sniff** and tap **Connect wallet and sign**: authorize, sign, and see "✓ Signed and verified". No SOL needed.
+2. Sniff any token, scroll to **Sign your sniff**, tap **Connect wallet** (authorize), then **Sign with wallet** and see "✓ Signed and verified". No SOL needed.
 3. Optional: **Put on Devnet** sends the same verdict as a memo transaction (needs a little devnet SOL from faucet.solana.com).
 4. Switch the network to **mainnet** in the header to get live Jupiter quotes and buy or sell with a funded wallet.
 

@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Spinner } from 'heroui-native/spinner'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Alert, Linking, Pressable, Share, Text, View } from 'react-native'
 
@@ -186,6 +187,7 @@ function SniffBuyCard({ mint, result }: { mint: string; result: SniffResult }) {
     isMainnet ? { inputMint: WSOL, outputMint: mint, amount: BigInt(Math.round(sol * 1e9)) } : undefined,
   )
   const swap = useSwap()
+  const wallet = useMobileWallet()
 
   const buy = () => {
     if (!quote.data) return
@@ -248,16 +250,20 @@ function SniffBuyCard({ mint, result }: { mint: string; result: SniffResult }) {
                     .slice(0, 2)
                     .join(' + ')}`}
           </Text>
-          <Button
-            isDisabled={!quote.data || swap.isPending}
-            onPress={buy}
-            variant={result.verdict === 'danger' ? 'danger' : 'primary'}
-          >
-            {swap.isPending ? <Spinner size="sm" /> : null}
-            <Button.Label>
-              {result.verdict === 'danger' ? 'Buy anyway' : `Buy ${sol} SOL of ${result.symbol}`}
-            </Button.Label>
-          </Button>
+          {wallet.account ? (
+            <Button
+              isDisabled={!quote.data || swap.isPending}
+              onPress={buy}
+              variant={result.verdict === 'danger' ? 'danger' : 'primary'}
+            >
+              {swap.isPending ? <Spinner size="sm" /> : null}
+              <Button.Label>
+                {result.verdict === 'danger' ? 'Buy anyway' : `Buy ${sol} SOL of ${result.symbol}`}
+              </Button.Label>
+            </Button>
+          ) : (
+            <SniffConnectButton />
+          )}
         </>
       )}
     </Card>
@@ -285,10 +291,14 @@ function SniffProofCard({ mint, result }: { mint: string; result: SniffResult })
         Your wallet signs this verdict, so anyone can check you looked at {result.symbol} before you traded it. Free, no
         SOL needed.
       </Text>
-      <Button isDisabled={sign.isPending} onPress={() => sign.mutate({ mint, result })} variant="outline">
-        {sign.isPending ? <Spinner size="sm" /> : null}
-        <Button.Label>{wallet.account ? 'Sign with wallet' : 'Connect wallet and sign'}</Button.Label>
-      </Button>
+      {wallet.account ? (
+        <Button isDisabled={sign.isPending} onPress={() => sign.mutate({ mint, result })} variant="outline">
+          {sign.isPending ? <Spinner size="sm" /> : null}
+          <Button.Label>Sign with wallet</Button.Label>
+        </Button>
+      ) : (
+        <SniffConnectButton />
+      )}
       {sign.error ? <Text className="text-sm text-red-500">{sign.error.message}</Text> : null}
       {sign.data ? (
         <View className="gap-2 rounded-2xl bg-green-500/10 p-3">
@@ -373,4 +383,19 @@ function formatPrice(p: number): string {
 /** `$BONK`, without doubling the dollar for tokens named `$up`. */
 function ticker(symbol: string): string {
   return symbol.startsWith('$') ? symbol : `$${symbol}`
+}
+
+/** Step one of every wallet action: its own tap, its own wallet session. */
+function SniffConnectButton() {
+  const wallet = useMobileWallet()
+  const connect = useMutation({ mutationFn: () => wallet.connect() })
+  return (
+    <View className="gap-1">
+      <Button isDisabled={connect.isPending} onPress={() => connect.mutate()}>
+        {connect.isPending ? <Spinner size="sm" /> : <Ionicons color="white" name="wallet-outline" size={18} />}
+        <Button.Label>Connect wallet</Button.Label>
+      </Button>
+      {connect.error ? <Text className="text-sm text-red-500">{connect.error.message}</Text> : null}
+    </View>
+  )
 }

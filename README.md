@@ -4,7 +4,7 @@
 
 Native Android app for Seeker, built for the CoinGecko × Superteam _Long Tail_ hackathon (Seeker Mobile Apps track).
 
-> ⬇️ **APK:** [sniff-v1.0.0.apk](https://github.com/MinhDuc30042002/sniff/releases/latest/download/sniff-v1.0.0.apk) (arm64-v8a + x86_64, [all releases](https://github.com/MinhDuc30042002/sniff/releases)) · 🎬 **Demo (2½ min):** _link added at submission_
+> ⬇️ **APK:** [sniff-v1.0.0.apk](https://github.com/MinhDuc30042002/sniff/releases/latest/download/sniff-v1.0.0.apk) (arm64-v8a + x86_64, [all releases](https://github.com/MinhDuc30042002/sniff/releases)) · 🎬 **Demo (2½ min):** [youtu.be/_meZi_MuXKI](https://youtu.be/_meZi_MuXKI)
 
 <!-- screenshots: docs/shots/*.png -->
 

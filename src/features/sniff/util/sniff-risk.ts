@@ -99,6 +99,14 @@ export interface TokenReport {
 
 // --- helpers ---------------------------------------------------------------
 
+/** Tokens whose mint and freeze authority belong to a regulated issuer, not to an anonymous dev. */
+const ISSUER_CONTROLLED: Record<string, string> = {
+  EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: 'Circle',
+  Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: 'Tether',
+  '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo': 'Paxos',
+  HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr: 'Circle',
+}
+
 const num = (v: unknown): number | undefined => {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN
   return Number.isFinite(n) ? n : undefined
@@ -137,66 +145,91 @@ export function sellImpactPct(usd: number, reserveUsd: number): number {
 export function sniff(report: TokenReport, now = Date.now()): SniffResult {
   const info = report.info?.data?.attributes ?? {}
   const pools = (report.pools?.data ?? []).map((p) => p.attributes).filter(Boolean)
-  const main = [...pools].sort((a, b) => (num(b.reserve_in_usd) ?? 0) - (num(a.reserve_in_usd) ?? 0))[0]
-  const liquidityUsd = pools.reduce((s, p) => s + (num(p.reserve_in_usd) ?? 0), 0)
-  const mainReserve = num(main?.reserve_in_usd) ?? 0
+  // Rank pools by real 24h volume: a fake pool can claim any reserve, not real trades.
+  const vol = (p: PoolAttrs) => num(p.volume_usd?.h24) ?? 0
+  const res = (p: PoolAttrs) => num(p.reserve_in_usd) ?? 0
+  const main = [...pools].sort((a, b) => vol(b) - vol(a) || res(b) - res(a))[0]
+  const mainReserve = main ? res(main) : 0
+  const traded = pools.filter((p) => vol(p) > 0)
+  // Ignore any pool claiming more than 50x the reserve of the pool where the trading happens.
+  const liquidityUsd = (traded.length ? traded : pools)
+    .map(res)
+    .filter((r) => r <= Math.max(mainReserve, 1) * 50)
+    .reduce((s, r) => s + r, 0)
   const checks: SniffCheck[] = []
   const add = (c: SniffCheck) => checks.push(c)
 
-  // 1. Can anyone print more?
-  const mint = info.mint_authority
+  // 1. Can anyone print more? (Regulated stablecoins keep mint and freeze by design.)
+  const issuer = ISSUER_CONTROLLED[report.mint]
+  const mint = issuer ? 'issuer' : info.mint_authority
   add(
-    mint === 'no'
+    mint === 'issuer'
       ? {
           id: 'mint',
-          title: 'Supply is fixed',
+          title: 'Supply managed by its issuer',
           status: 'good',
-          detail: 'Mint authority is revoked: nobody can print more.',
+          detail: `${issuer} mints and burns it against reserves: normal for a regulated stablecoin.`,
           weight: 0.2,
         }
-      : mint === 'yes'
+      : mint === 'no'
         ? {
             id: 'mint',
-            title: 'Creator can print more',
-            status: 'bad',
-            detail: 'Mint authority is live: new tokens can be minted and dumped on you.',
+            title: 'Supply is fixed',
+            status: 'good',
+            detail: 'Mint authority is revoked: nobody can print more.',
             weight: 0.2,
           }
-        : {
-            id: 'mint',
-            title: 'Mint authority unknown',
-            status: 'unknown',
-            detail: 'Coingecko has no mint authority data for this token yet.',
-            weight: 0.1,
-          },
+        : mint === 'yes'
+          ? {
+              id: 'mint',
+              title: 'Creator can print more',
+              status: 'bad',
+              detail: 'Mint authority is live: new tokens can be minted and dumped on you.',
+              weight: 0.2,
+            }
+          : {
+              id: 'mint',
+              title: 'Mint authority unknown',
+              status: 'unknown',
+              detail: 'Coingecko has no mint authority data for this token yet.',
+              weight: 0.1,
+            },
   )
 
   // 2. Can my tokens be frozen?
-  const freeze = info.freeze_authority
+  const freeze = issuer ? 'issuer' : info.freeze_authority
   add(
-    freeze === 'no'
+    freeze === 'issuer'
       ? {
           id: 'freeze',
-          title: 'Your tokens can’t be frozen',
+          title: 'Freezable by a regulated issuer',
           status: 'good',
-          detail: 'Freeze authority is revoked.',
+          detail: `${issuer} can freeze accounts on legal order (sanctions, theft). Not a rug risk.`,
           weight: 0.2,
         }
-      : freeze === 'yes'
+      : freeze === 'no'
         ? {
             id: 'freeze',
-            title: 'Your tokens can be frozen',
-            status: 'bad',
-            detail: 'Freeze authority is live: the issuer can lock your balance so you can’t sell.',
-            weight: 0.25,
+            title: 'Your tokens can’t be frozen',
+            status: 'good',
+            detail: 'Freeze authority is revoked.',
+            weight: 0.2,
           }
-        : {
-            id: 'freeze',
-            title: 'Freeze authority unknown',
-            status: 'unknown',
-            detail: 'No freeze authority data yet.',
-            weight: 0.1,
-          },
+        : freeze === 'yes'
+          ? {
+              id: 'freeze',
+              title: 'Your tokens can be frozen',
+              status: 'bad',
+              detail: 'Freeze authority is live: the issuer can lock your balance so you can’t sell.',
+              weight: 0.25,
+            }
+          : {
+              id: 'freeze',
+              title: 'Freeze authority unknown',
+              status: 'unknown',
+              detail: 'No freeze authority data yet.',
+              weight: 0.1,
+            },
   )
 
   // 3. Honeypot
@@ -256,15 +289,23 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
   if (oldest && age) {
     const hours = (now - Date.parse(oldest)) / 3.6e6
     add(
-      hours < 24
+      hours < 1
         ? {
             id: 'age',
-            title: 'Brand new',
-            status: 'warn',
-            detail: `First pool opened ${age} ago. Most rugs happen in the first day.`,
-            weight: 0.15,
+            title: 'Launched minutes ago',
+            status: 'bad',
+            detail: `First pool opened ${age} ago. Most rugs happen in the first hours.`,
+            weight: 0.2,
           }
-        : { id: 'age', title: 'Has a history', status: 'good', detail: `Trading for ${age}.`, weight: 0.05 },
+        : hours < 24
+          ? {
+              id: 'age',
+              title: 'Brand new',
+              status: 'warn',
+              detail: `First pool opened ${age} ago. Most rugs happen in the first day.`,
+              weight: 0.15,
+            }
+          : { id: 'age', title: 'Has a history', status: 'good', detail: `Trading for ${age}.`, weight: 0.05 },
     )
   }
 
@@ -273,7 +314,21 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
   const holdersCount = num(info.holders?.count)
   const topRows = report.holders?.data?.attributes?.holders ?? []
   const biggest = topRows.map((h) => ({ ...h, pct: num(h.percentage) ?? 0 })).sort((a, b) => b.pct - a.pct)[0]
-  if (top10 !== undefined) {
+  const oldestPool = pools
+    .map((p) => p.pool_created_at)
+    .filter(Boolean)
+    .sort()[0]
+  const daysOld = oldestPool ? (now - Date.parse(oldestPool)) / 8.64e7 : 0
+  const established = daysOld >= 90 && liquidityUsd >= 1_000_000
+  if (top10 !== undefined && top10 > 30 && established) {
+    add({
+      id: 'holders',
+      title: 'Big holders, likely exchanges',
+      status: 'warn',
+      detail: `Top 10 wallets hold ${fmtPct(top10)}. For a token this old and liquid that is usually exchanges, treasuries and pools, but check the biggest wallet${biggest && biggest.pct >= 5 ? ` (${fmtPct(biggest.pct)})` : ''}.`,
+      weight: 0.1,
+    })
+  } else if (top10 !== undefined) {
     const whale =
       biggest && biggest.pct >= 5
         ? ` The biggest wallet${biggest.label ? ` (${biggest.label})` : ''} holds ${fmtPct(biggest.pct)}.`
@@ -322,10 +377,8 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
   }
 
   // 7. Who is selling right now?
-  const tx = main?.transactions ?? {}
-  const h1 = tx.h1 ?? {}
-  const buys = h1.buys ?? 0
-  const sells = h1.sells ?? 0
+  const buys = pools.reduce((s, p) => s + (p.transactions?.h1?.buys ?? 0), 0)
+  const sells = pools.reduce((s, p) => s + (p.transactions?.h1?.sells ?? 0), 0)
   const change1h = num(main?.price_change_percentage?.h1)
   const change24h = num(main?.price_change_percentage?.h24)
   const recent = (report.trades?.data ?? []).map((t) => t.attributes)
@@ -415,13 +468,19 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
   const bad = checks.filter((c) => c.status === 'bad')
   const thinAndNew =
     checks.some((c) => c.id === 'liquidity' && c.status === 'bad') &&
-    checks.some((c) => c.id === 'age' && c.status === 'warn')
+    checks.some((c) => c.id === 'age' && c.status !== 'good')
+  // Nothing under a day old is "OK": there is not enough history to say so.
+  const tooYoung = checks.some((c) => c.id === 'age' && c.status !== 'good')
   const verdict: Verdict =
-    bad.length >= 2 || score < 45 || thinAndNew ? 'danger' : bad.length === 1 || score < 75 ? 'careful' : 'ok'
+    bad.length >= 2 || score < 45 || thinAndNew
+      ? 'danger'
+      : bad.length === 1 || score < 75 || tooYoung
+        ? 'careful'
+        : 'ok'
   const headline =
     verdict === 'danger'
       ? `Don’t ape: ${
-          [...bad, ...(thinAndNew ? checks.filter((c) => c.id === 'age') : [])]
+          [...new Set([...bad, ...(thinAndNew ? checks.filter((c) => c.id === 'age') : [])])]
             .map((c) => c.title.toLowerCase())
             .slice(0, 2)
             .join(', ') || 'too many red flags'

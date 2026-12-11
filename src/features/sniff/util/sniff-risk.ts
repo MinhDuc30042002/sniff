@@ -305,7 +305,15 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
               detail: `First pool opened ${age} ago. Most rugs happen in the first day.`,
               weight: 0.15,
             }
-          : { id: 'age', title: 'Has a history', status: 'good', detail: `Trading for ${age}.`, weight: 0.05 },
+          : hours < 24 * 7
+            ? {
+                id: 'age',
+                title: 'Days old',
+                status: 'warn',
+                detail: `Trading for ${age}: still young for a memecoin.`,
+                weight: 0.06,
+              }
+            : { id: 'age', title: 'Has a history', status: 'good', detail: `Trading for ${age}.`, weight: 0.05 },
     )
   }
 
@@ -393,6 +401,14 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
       detail: `Down ${fmtPct(Math.abs(change1h))} in the last hour, ${sells} sells vs ${buys} buys.`,
       weight: 0.25,
     })
+  } else if (change1h !== undefined && change1h <= -10) {
+    add({
+      id: 'pressure',
+      title: 'Falling',
+      status: 'warn',
+      detail: `Down ${fmtPct(Math.abs(change1h))} in the last hour: ${sells} sells vs ${buys} buys.`,
+      weight: 0.15,
+    })
   } else if (change1h !== undefined && change1h >= 100) {
     add({
       id: 'pressure',
@@ -423,6 +439,17 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
       title: 'No trades this hour',
       status: 'warn',
       detail: 'Nobody traded it in the last hour: hard to exit.',
+      weight: 0.15,
+    })
+  }
+
+  // 7b. The day's trend: a token that lost half its value today is being exited.
+  if (change24h !== undefined && change24h <= -40) {
+    add({
+      id: 'trend',
+      title: change24h <= -70 ? 'Collapsed today' : 'Bleeding today',
+      status: change24h <= -70 ? 'bad' : 'warn',
+      detail: `Down ${fmtPct(Math.abs(change24h))} in 24 hours.`,
       weight: 0.15,
     })
   }
@@ -464,17 +491,22 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
       (c.status === 'bad' ? c.weight : c.status === 'warn' ? c.weight / 2 : c.status === 'unknown' ? c.weight / 4 : 0),
     0,
   )
-  const score = Math.max(0, Math.round(100 * (1 - Math.min(1, penalty))))
+  // Capped at 95: a memecoin with clean data is still a memecoin.
+  const score = Math.max(0, Math.min(95, Math.round(100 * (1 - Math.min(1, penalty)))))
   const bad = checks.filter((c) => c.status === 'bad')
   const thinAndNew =
     checks.some((c) => c.id === 'liquidity' && c.status === 'bad') &&
     checks.some((c) => c.id === 'age' && c.status !== 'good')
   // Nothing under a day old is "OK": there is not enough history to say so.
-  const tooYoung = checks.some((c) => c.id === 'age' && c.status !== 'good')
+  const tooYoung =
+    checks.some((c) => c.id === 'age' && c.status === 'bad') ||
+    checks.some((c) => c.id === 'age' && c.title === 'Brand new')
+  // "OK" needs proof: unknown mint or freeze authority means we can't say it's safe.
+  const unverified = checks.some((c) => (c.id === 'mint' || c.id === 'freeze') && c.status === 'unknown')
   const verdict: Verdict =
     bad.length >= 2 || score < 45 || thinAndNew
       ? 'danger'
-      : bad.length === 1 || score < 75 || tooYoung
+      : bad.length === 1 || score < 75 || tooYoung || unverified
         ? 'careful'
         : 'ok'
   const headline =
@@ -486,7 +518,16 @@ export function sniff(report: TokenReport, now = Date.now()): SniffResult {
             .join(', ') || 'too many red flags'
         }.`
       : verdict === 'careful'
-        ? `Careful: ${(bad[0] ?? checks.find((c) => c.status === 'warn'))?.title.toLowerCase() ?? 'some warnings'}.`
+        ? `Careful: ${
+            bad[0]?.title.toLowerCase() ??
+            [...checks]
+              .filter((c) => c.status === 'warn')
+              .sort((a, b) => b.weight - a.weight)
+              .map((c) => c.title.toLowerCase())
+              .slice(0, 2)
+              .join(', ') ??
+            'some warnings'
+          }${unverified && !bad.length ? '; mint and freeze authority unverified' : ''}.`
         : 'No red flags found. Still: only risk what you can lose.'
 
   const tokenIncluded = report.pools?.included?.find((t) => t.attributes?.address === report.mint)?.attributes

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
+import { useState } from 'react'
 import { Image, Linking, Pressable, Text, View } from 'react-native'
 import Svg, { Polyline } from 'react-native-svg'
 
@@ -21,14 +22,22 @@ const CHECK_ICON: Record<CheckStatus, { name: keyof typeof Ionicons.glyphMap; co
 }
 
 export function SniffUiTokenAvatar({ image, symbol, size = 44 }: { image?: string; symbol: string; size?: number }) {
-  return image ? (
-    <Image source={{ uri: image }} style={{ width: size, height: size, borderRadius: size / 2 }} />
+  // Fresh launches often point at images that never load: fall back to the ticker.
+  const [failed, setFailed] = useState(false)
+  return image && !failed ? (
+    <Image
+      onError={() => setFailed(true)}
+      source={{ uri: image }}
+      style={{ width: size, height: size, borderRadius: size / 2 }}
+    />
   ) : (
     <View
       className="items-center justify-center rounded-full bg-neutral-200 dark:bg-neutral-800"
       style={{ width: size, height: size }}
     >
-      <Text className="font-bold text-neutral-700 dark:text-neutral-200">{symbol.slice(0, 3).toUpperCase()}</Text>
+      <Text className="font-bold text-neutral-700 dark:text-neutral-200">
+        {symbol.replace(/^\$/, '').slice(0, 3).toUpperCase()}
+      </Text>
     </View>
   )
 }

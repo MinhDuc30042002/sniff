@@ -1,4 +1,4 @@
-import { address as toAddress, getBase58Decoder, type Address } from '@solana/kit'
+import { address as toAddress, createSolanaRpc, devnet, getBase58Decoder, lamports, type Address } from '@solana/kit'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
@@ -11,7 +11,7 @@ import { executeWalletSignAndSendTransaction } from '@/features/wallet/util/exec
 
 const TOKEN_PROGRAMS = [
   'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
-  'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Bx6ZJXWodHi2',
+  'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
 ] as const
 
 export function useIsMainnet() {
@@ -65,6 +65,23 @@ export function useRecordVerdict() {
         getTransactionSigner: wallet.getTransactionSigner,
         text: memo,
       })
+    },
+  })
+}
+
+/** Free test SOL for the memo fee on devnet/testnet, so anyone can try the signed flow. */
+export function useDevnetAirdrop() {
+  const { cluster } = useAppCluster()
+  return useMutation({
+    mutationFn: async (owner: Address) => {
+      const rpc = createSolanaRpc(devnet(cluster.url))
+      const sig = await rpc.requestAirdrop(owner, lamports(1_000_000_000n), { commitment: 'confirmed' }).send()
+      for (let i = 0; i < 20; i++) {
+        const { value } = await rpc.getSignatureStatuses([sig]).send()
+        if (value[0]?.confirmationStatus === 'confirmed' || value[0]?.confirmationStatus === 'finalized') return sig
+        await new Promise((r) => setTimeout(r, 1000))
+      }
+      return sig
     },
   })
 }

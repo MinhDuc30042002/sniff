@@ -2,15 +2,15 @@
 
 **Scan a QR, paste a link, or share a token from Telegram or X. In five seconds Sniff tells you, in plain words, what could go wrong, with the number that proves it. Then it lets you buy (or dump) from your own wallet.**
 
-Native Android app for Seeker, built for the Coingecko × Superteam _Long Tail_ hackathon (Seeker Mobile Apps track).
+Native Android app for Seeker, built for the CoinGecko × Superteam _Long Tail_ hackathon (Seeker Mobile Apps track).
 
-> ⬇️ **APK:** see [Releases](../../releases/latest) · 🎬 **Demo (3 min):** _link added at submission_
+> ⬇️ **APK:** [sniff-v1.0.0.apk](https://github.com/MinhDuc30042002/sniff/releases/latest/download/sniff-v1.0.0.apk) (arm64-v8a + x86_64, [all releases](https://github.com/MinhDuc30042002/sniff/releases)) · 🎬 **Demo (2½ min):** _link added at submission_
 
 <!-- screenshots: docs/shots/*.png -->
 
-| Sniff                        | Report                           | Bag check                  |
-| ---------------------------- | -------------------------------- | -------------------------- |
-| ![home](docs/shots/home.png) | ![report](docs/shots/report.png) | ![bag](docs/shots/bag.png) |
+| Sniff                        | Report                           | Bag check                  | Signed verdict                   |
+| ---------------------------- | -------------------------------- | -------------------------- | -------------------------------- |
+| ![home](docs/shots/home.png) | ![report](docs/shots/report.png) | ![bag](docs/shots/bag.png) | ![signed](docs/shots/signed.png) |
 
 ## Why
 

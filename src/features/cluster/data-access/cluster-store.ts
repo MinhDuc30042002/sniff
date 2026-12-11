@@ -54,9 +54,10 @@ export const DEFAULT_CLUSTERS = [
     url: '',
   },
   {
+    // Sniff trades on mainnet (Jupiter), so mainnet must work out of the box.
     id: 'solana:mainnet' as SolanaClusterId,
     label: 'Mainnet',
-    url: '',
+    url: 'https://api.mainnet-beta.solana.com',
   },
 ] as const satisfies readonly Omit<AppCluster, 'isEnabled'>[]
 

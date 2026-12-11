@@ -31,21 +31,21 @@ function AppTabs() {
       }}
     >
       <Tabs.Screen
-        name="(wallet)"
+        name="(sniff)"
+        options={{
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons color={color as string} name={focused ? 'paw' : 'paw-outline'} size={size} />
+          ),
+          title: 'Sniff',
+        }}
+      />
+      <Tabs.Screen
+        name="wallet"
         options={{
           tabBarIcon: ({ color, focused, size }) => (
             <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
           ),
           title: 'Wallet',
-        }}
-      />
-      <Tabs.Screen
-        name="tools"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'construct' : 'construct-outline'} size={size} />
-          ),
-          title: 'Tools',
         }}
       />
       <Tabs.Screen

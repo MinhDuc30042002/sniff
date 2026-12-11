@@ -1,0 +1,8 @@
+name = "sniff-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# COINGECKO_API_KEY is a secret: `npx wrangler secret put COINGECKO_API_KEY`
+# (locally: put it in .dev.vars, which git ignores).
+[vars]
+CG_PLAN = "pro"

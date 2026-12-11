@@ -30,7 +30,7 @@ export function createSignInPayload({
     nonce: session.nonce,
     notBefore: issuedAt,
     requestId: session.requestId,
-    resources: [createAppResource('/settings'), createAppResource('/tools'), createAppResource('/wallet')].sort(),
+    resources: [createAppResource('/settings'), createAppResource('/wallet')].sort(),
     statement,
     uri,
     version: '1',

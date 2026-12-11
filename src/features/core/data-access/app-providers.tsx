@@ -10,7 +10,8 @@ import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/c
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
-const identity: AppIdentity = { name: 'Sniff', uri: 'sniff://sniff' }
+// Wallets show this to the person approving: name and a real https home (the public repo).
+const identity: AppIdentity = { name: 'Sniff', uri: 'https://github.com/MinhDuc30042002/sniff' }
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 

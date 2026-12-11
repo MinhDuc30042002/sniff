@@ -63,7 +63,7 @@ export function SniffFeatureWalletCheck({ owner }: { owner: Address }) {
         </View>
       ) : null}
       {scored.map(({ holding, result }) => (
-        <HoldingRow holding={holding} key={holding.mint} result={result} />
+        <HoldingRow holding={holding} key={holding.mint} owner={owner} result={result} />
       ))}
       {(holdings.data?.length ?? 0) > CHECKED ? (
         <Text className="text-xs text-neutral-500">Showing your {CHECKED} biggest positions.</Text>
@@ -89,9 +89,10 @@ function SeekerLine({ owner }: { owner: Address }) {
   )
 }
 
-function HoldingRow({ holding, result }: { holding: Holding; result?: SniffResult }) {
+function HoldingRow({ holding, owner, result }: { holding: Holding; owner: Address; result?: SniffResult }) {
   const swap = useSwap()
   const wallet = useMobileWallet()
+  const isMine = wallet.account?.address === owner
 
   const sellAll = async () => {
     try {
@@ -145,14 +146,11 @@ function HoldingRow({ holding, result }: { holding: Holding; result?: SniffResul
           <Text className="flex-1 text-xs text-neutral-600 dark:text-neutral-400" numberOfLines={2}>
             {result.headline}
           </Text>
-          <Button
-            isDisabled={swap.isPending || !wallet.account}
-            onPress={() => void sellAll()}
-            size="sm"
-            variant="danger-soft"
-          >
-            <Button.Label>Sell</Button.Label>
-          </Button>
+          {isMine ? (
+            <Button isDisabled={swap.isPending} onPress={() => void sellAll()} size="sm" variant="danger-soft">
+              <Button.Label>Sell</Button.Label>
+            </Button>
+          ) : null}
         </View>
       ) : null}
     </View>

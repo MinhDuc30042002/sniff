@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { type SolanaClusterId, useMobileWallet } from '@wallet-ui/react-native-kit'
+import { router } from 'expo-router'
 import { Button } from 'heroui-native/button'
 import { Card } from 'heroui-native/card'
 import { Spinner } from 'heroui-native/spinner'
@@ -47,7 +48,12 @@ export function SniffFeatureReport({ mint: mintParam, pool }: { mint?: string; p
   }
   if (query.isError)
     return (
-      <SniffReportMessage icon="cloud-offline-outline" retry={() => void query.refetch()} text={query.error.message} />
+      <SniffReportMessage
+        icon="cloud-offline-outline"
+        retry={() => void query.refetch()}
+        text={`${query.error.message} If this is a wallet rather than a token, Sniff can check its bag instead.`}
+        wallet={mint}
+      />
     )
 
   return <SniffReport mint={mint} result={query.data.result} />
@@ -57,16 +63,24 @@ function SniffReportMessage({
   icon,
   text,
   retry,
+  wallet,
 }: {
   icon: keyof typeof Ionicons.glyphMap
   text: string
   retry?: () => void
+  wallet?: string
 }) {
   return (
     <ShellUiPage centered>
       <View className="items-center gap-3 px-6">
         <Ionicons color="#9CA3AF" name={icon} size={40} />
         <Text className="text-center text-base text-neutral-600 dark:text-neutral-300">{text}</Text>
+        {wallet ? (
+          <Button onPress={() => router.replace({ params: { owner: wallet }, pathname: '/bag/[owner]' })}>
+            <Ionicons color="white" name="medkit-outline" size={18} />
+            <Button.Label>Check this wallet’s bag</Button.Label>
+          </Button>
+        ) : null}
         {retry ? (
           <Button onPress={retry} variant="outline">
             <Button.Label>Try again</Button.Label>
@@ -296,7 +310,7 @@ function SniffProofCard({ mint, result }: { mint: string; result: SniffResult })
               size="sm"
               variant="secondary"
             >
-              <Button.Label>Share signed verdict</Button.Label>
+              <Button.Label>Share proof</Button.Label>
             </Button>
             <Button
               className="flex-1"

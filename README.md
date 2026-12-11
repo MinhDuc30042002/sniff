@@ -28,7 +28,7 @@ Sniff turns that into one screen you read in five seconds, on the device you tra
 - **Exit math.** What a $100 or $1,000 sell does to the price, from the main pool's reserves.
 - **Buy from the report.** A Jupiter quote shows what you get and the price impact, and Mobile Wallet Adapter signs the swap. On a `DANGER` token you must confirm twice.
 - **Bag check.** Connect your wallet, and Sniff scores every token you already hold, shows the dollars at risk, and offers a one-tap sell to SOL for the red ones.
-- **Sign your sniff.** Write the verdict on-chain as a memo signed by your wallet: a public receipt that you checked before you traded.
+- **Sign your sniff.** Your wallet signs the verdict (Mobile Wallet Adapter `sign_messages`: free, no SOL needed), Sniff verifies the ed25519 signature on the phone, and you can share it or also write it on-chain as a memo.
 - **Just launched / Trending.** A live feed of new and hot Solana pools, one tap from a verdict.
 - **Seeker aware.** Shows your `.skr` domain and Seeker Genesis Token status.
 
@@ -59,16 +59,17 @@ Every screen that shows Coingecko data carries the "Data provided by CoinGecko" 
 - **Mobile Wallet Adapter** (`@wallet-ui/react-native-kit`):
   - connects the wallet;
   - signs and sends Jupiter swap transactions (buy from a report, sell from Bag check);
-  - signs and sends the memo transaction that records a verdict on-chain.
+  - signs the verdict message (`sign_messages`), verified on-device;
+  - signs and sends an optional memo transaction that records the verdict on-chain.
 - **On-chain data:** reads the wallet's SPL and Token-2022 balances for Bag check.
 - **Seeker:** `@solana-mobile/skr-domain` for the `.skr` name, and `@solana-mobile/skr-genesis-token` for Seeker Genesis Token status.
 - **Phone-only:** camera QR scanning, the Android share sheet (share a message from Telegram or X into Sniff), and deep links (`sniff://token/<mint>`).
 
 ### Try the wallet flow as a judge
-
 1. Install the APK and the [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases) (or Phantom or Solflare).
-2. Sniff any token and tap **Sign your sniff**. On devnet (the default) this connects, signs and sends a memo transaction; Fake Wallet can airdrop devnet SOL for the fee.
-3. Switch the network to **mainnet** in the header to get live Jupiter quotes and buy or sell with a funded wallet.
+2. Sniff any token, scroll to **Sign your sniff** and tap **Connect wallet and sign**: authorize, sign, and see "✓ Signed and verified". No SOL needed.
+3. Optional: **Put on Devnet** sends the same verdict as a memo transaction (needs a little devnet SOL from faucet.solana.com).
+4. Switch the network to **mainnet** in the header to get live Jupiter quotes and buy or sell with a funded wallet.
 
 ## Build it yourself
 

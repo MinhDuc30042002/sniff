@@ -9,9 +9,9 @@ import { Alert, Linking, Pressable, Share, Text, View } from 'react-native'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { usePoolMint, useTokenSniff } from '@/features/sniff/data-access/use-sniff'
 import {
-  useDevnetAirdrop,
   useIsMainnet,
   useRecordVerdict,
+  useSignVerdict,
   useSwap,
   useSwapQuote,
   useTokenDecimals,
@@ -251,14 +251,15 @@ function SniffBuyCard({ mint, result }: { mint: string; result: SniffResult }) {
 }
 
 function SniffProofCard({ mint, result }: { mint: string; result: SniffResult }) {
+  const sign = useSignVerdict()
   const record = useRecordVerdict()
-  const airdrop = useDevnetAirdrop()
   const wallet = useMobileWallet()
   const { cluster } = useAppCluster()
   const isMainnet = cluster.id === 'solana:mainnet'
-  const needsSol = !isMainnet && /not enough sol/i.test(record.error?.message ?? '')
+  const short = (v: string) => `${v.slice(0, 6)}…${v.slice(-6)}`
   const explorer = (sig: string) =>
     `https://explorer.solana.com/tx/${sig}${isMainnet ? '' : `?cluster=${cluster.id.replace('solana:', '')}`}`
+  const noSol = /not enough sol/i.test(record.error?.message ?? '')
 
   return (
     <Card className="gap-2 p-4">
@@ -267,50 +268,61 @@ function SniffProofCard({ mint, result }: { mint: string; result: SniffResult })
         <Card.Title className="flex-1 text-lg font-bold">Sign your sniff</Card.Title>
       </View>
       <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-        Put this verdict on {cluster.label} as a memo signed by your wallet: a public receipt that you checked{' '}
-        {result.symbol} before you traded it.
+        Your wallet signs this verdict, so anyone can check you looked at {result.symbol} before you traded it. Free, no
+        SOL needed.
       </Text>
-      <Button
-        isDisabled={record.isPending}
-        onPress={() => {
-          airdrop.reset()
-          record.mutate({ mint, result })
-        }}
-        variant="outline"
-      >
-        {record.isPending ? <Spinner size="sm" /> : null}
+      <Button isDisabled={sign.isPending} onPress={() => sign.mutate({ mint, result })} variant="outline">
+        {sign.isPending ? <Spinner size="sm" /> : null}
         <Button.Label>{wallet.account ? 'Sign with wallet' : 'Connect wallet and sign'}</Button.Label>
       </Button>
-      {record.data ? (
-        <Pressable onPress={() => void Linking.openURL(explorer(record.data))}>
-          <Text className="text-sm text-green-500">
-            Recorded: {VERDICT_STYLE[result.verdict].label} {result.score}/100 · view transaction ›
+      {sign.error ? <Text className="text-sm text-red-500">{sign.error.message}</Text> : null}
+      {sign.data ? (
+        <View className="gap-2 rounded-2xl bg-green-500/10 p-3">
+          <Text className="text-sm font-semibold text-green-500">
+            {sign.data.verified ? '✓ Signed and verified' : 'Signed'} by {short(sign.data.signer)}
           </Text>
-        </Pressable>
-      ) : null}
-      {record.error && !needsSol ? <Text className="text-sm text-red-500">{record.error.message}</Text> : null}
-      {needsSol ? (
-        <View className="gap-2 rounded-2xl bg-amber-500/10 p-3">
-          <Text className="text-sm text-neutral-700 dark:text-neutral-300">
-            Your wallet has no {cluster.label} SOL for the fee. Test SOL is free:
+          <Text className="font-mono text-xs text-neutral-600 dark:text-neutral-400">
+            {sign.data.text}
+            {'\n'}sig {short(sign.data.signature)}
           </Text>
-          <Button
-            isDisabled={airdrop.isPending || !wallet.account}
-            onPress={() => wallet.account && airdrop.mutate(wallet.account.address)}
-            size="sm"
-          >
-            {airdrop.isPending ? <Spinner size="sm" /> : null}
-            <Button.Label>Get 1 free {cluster.label} SOL</Button.Label>
-          </Button>
-          {airdrop.isSuccess ? (
-            <Text className="text-sm text-green-500">Done. Tap “Sign with wallet” again.</Text>
+          <View className="flex-row gap-2">
+            <Button
+              className="flex-1"
+              onPress={() =>
+                void Share.share({
+                  message: `${sign.data.text}\nSigner: ${sign.data.signer}\nSignature: ${sign.data.signature}`,
+                })
+              }
+              size="sm"
+              variant="secondary"
+            >
+              <Button.Label>Share signed verdict</Button.Label>
+            </Button>
+            <Button
+              className="flex-1"
+              isDisabled={record.isPending}
+              onPress={() => record.mutate({ mint, result })}
+              size="sm"
+              variant="outline"
+            >
+              {record.isPending ? <Spinner size="sm" /> : null}
+              <Button.Label>Put on {cluster.label}</Button.Label>
+            </Button>
+          </View>
+          {record.data ? (
+            <Pressable onPress={() => void Linking.openURL(explorer(record.data))}>
+              <Text className="text-sm text-green-500">Memo transaction sent · view on explorer ›</Text>
+            </Pressable>
           ) : null}
-          {airdrop.isError ? (
+          {noSol ? (
             <Pressable onPress={() => void Linking.openURL('https://faucet.solana.com')}>
               <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-                The faucet is busy ({airdrop.error.message.slice(0, 60)}). Use faucet.solana.com ›
+                The on-chain copy needs a little {cluster.label} SOL for the fee.
+                {isMainnet ? '' : ' Get free test SOL at faucet.solana.com ›'}
               </Text>
             </Pressable>
+          ) : record.error ? (
+            <Text className="text-sm text-red-500">{record.error.message}</Text>
           ) : null}
         </View>
       ) : null}

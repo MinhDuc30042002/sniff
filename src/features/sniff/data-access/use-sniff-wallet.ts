@@ -1,4 +1,11 @@
-import { address as toAddress, createSolanaRpc, devnet, getBase58Decoder, lamports, type Address } from '@solana/kit'
+import {
+  address as toAddress,
+  getBase58Decoder,
+  getPublicKeyFromAddress,
+  type Address,
+  type SignatureBytes,
+  verifySignature,
+} from '@solana/kit'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
@@ -69,19 +76,41 @@ export function useRecordVerdict() {
   })
 }
 
-/** Free test SOL for the memo fee on devnet/testnet, so anyone can try the signed flow. */
-export function useDevnetAirdrop() {
-  const { cluster } = useAppCluster()
+/** The exact text a wallet signs: readable by a person, checkable by anyone with the signer's address. */
+export function verdictMessage(mint: string, r: SniffResult, at = new Date()): string {
+  const flags = r.checks.filter((c) => c.status === 'bad').map((c) => c.title.toLowerCase())
+  return [
+    'Sniff verdict',
+    `Token: ${mint} (${r.symbol})`,
+    `Verdict: ${r.verdict.toUpperCase()} ${r.score}/100`,
+    `Red flags: ${flags.length ? flags.join(', ') : 'none'}`,
+    `Checked: ${at.toISOString().slice(0, 16)}Z`,
+    'Data: CoinGecko',
+  ].join('\n')
+}
+
+/**
+ * Signs the verdict with Mobile Wallet Adapter (sign_messages). Costs nothing and
+ * needs no SOL, so it works with any wallet, including Fake Wallet's fresh keys.
+ * The signature is verified on the phone before it is shown.
+ */
+export function useSignVerdict() {
+  const wallet = useMobileWallet()
   return useMutation({
-    mutationFn: async (owner: Address) => {
-      const rpc = createSolanaRpc(devnet(cluster.url))
-      const sig = await rpc.requestAirdrop(owner, lamports(1_000_000_000n), { commitment: 'confirmed' }).send()
-      for (let i = 0; i < 20; i++) {
-        const { value } = await rpc.getSignatureStatuses([sig]).send()
-        if (value[0]?.confirmationStatus === 'confirmed' || value[0]?.confirmationStatus === 'finalized') return sig
-        await new Promise((r) => setTimeout(r, 1000))
+    mutationFn: async ({ mint, result }: { mint: string; result: SniffResult }) => {
+      const account = wallet.account ?? (await wallet.connect())
+      const text = verdictMessage(mint, result)
+      const message = new TextEncoder().encode(text)
+      const signed = await wallet.signMessages(message)
+      // Wallets return the message with the 64-byte ed25519 signature appended.
+      const signature = (signed.length === 64 ? signed : signed.slice(signed.length - 64)) as SignatureBytes
+      let verified = false
+      try {
+        verified = await verifySignature(await getPublicKeyFromAddress(account.address), signature, message)
+      } catch {
+        verified = false
       }
-      return sig
+      return { text, signer: account.address as string, signature: getBase58Decoder().decode(signature), verified }
     },
   })
 }
